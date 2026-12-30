@@ -1,0 +1,13 @@
+# Built binaries (built into the repository root)
+/pair
+/pair.exe
+/probe
+/probe.exe
+
+# Runtime data: session databases contain private WhatsApp session keys and
+# measurement databases are local results. Do not commit them.
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+probes.csv

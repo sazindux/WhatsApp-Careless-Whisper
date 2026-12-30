@@ -18,6 +18,10 @@ import (
 )
 
 func main() {
+	// Enable ANSI/VT escape sequences on the Windows console so the QR code
+	// renders correctly in cmd.exe. No-op on other platforms.
+	enableConsoleVT()
+
 	dbPath := flag.String("db", "client.db", "Whatsmeow client database (SQLite file)")
 	flag.Parse()
 

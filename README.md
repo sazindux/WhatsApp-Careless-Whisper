@@ -21,31 +21,74 @@ This project is a specialized tool designed to measure the Round Trip Time (RTT)
 ## 🛠️ Installation & Usage
 
 ### Prerequisites
-*   [Go](https://go.dev/dl/) (1.20 or later)
+*   [Go](https://go.dev/dl/) **1.24 or later** (matching `go.mod`)
+*   A C compiler in your `PATH` — the SQLite driver (`mattn/go-sqlite3`) uses CGO:
+    *   **Linux:** `gcc` (usually preinstalled)
+    *   **macOS:** Xcode Command Line Tools (`xcode-select --install`)
+    *   **Windows:** [MinGW-w64](https://www.mingw-w64.org/), e.g. via [MSYS2](https://www.msys2.org/) (`pacman -S mingw-w64-ucrt-x86_64-gcc`, then add `C:\msys64\ucrt64\bin` to your `PATH`)
 *   A WhatsApp account (linked via QR code)
 
+> 💡 **No Go/C compiler installed?** The [**Build binaries** workflow](https://github.com/sazindux/WhatsApp-Careless-Whisper/actions/workflows/build-binaries.yml) produces ready-to-run `pair` and `probe` binaries for Windows, Linux and macOS on every commit — open the latest run and download from its **Artifacts** section.
+
 ### 1. Build the Tools
-Clone the repository and build the pairing and probing binaries:
+Clone the repository and build the pairing and probing binaries.
+
+**Windows (cmd.exe or PowerShell)** — the output name **must** end in `.exe`:
+
+```bat
+go build -o pair.exe ./cmd/pair
+go build -o probe.exe ./cmd/probe
+```
+
+**macOS / Linux:**
 
 ```bash
-# Build the pairing tool
 go build -o pair ./cmd/pair
-
-# Build the probe tool
 go build -o probe ./cmd/probe
 ```
+
+> ⚠️ **Windows gotchas**
+> *   `go build -o pair ./cmd/pair` (without `.exe`) creates an extension-less file that Windows refuses to execute — you'll get `'.' is not recognized as an internal or external command` or `'pair' is not recognized...`. Fix an existing build with `ren pair pair.exe`, or rebuild with the commands above.
+> *   `chmod` does not exist on Windows and is not needed — `chmod +x` is a Linux/macOS command.
+> *   If you omit `-o` entirely (`go build ./cmd/pair`), Go automatically names the output `pair.exe` on Windows.
 
 ### 2. Authenticate (Pairing)
 Run the pairing tool to link your WhatsApp account. This creates a `client.db` file containing your session keys.
 
+**Windows (cmd.exe):**
+
+```bat
+pair.exe -db client.db
+```
+
+**Windows (PowerShell):**
+
+```powershell
+.\pair.exe -db client.db
+```
+
+**macOS / Linux:**
+
 ```bash
 ./pair -db client.db
 ```
+
 *   Scan the QR code that appears in your terminal using your WhatsApp mobile app (Settings > Linked Devices > Link a Device).
-*   Once paired, you can exit the tool.
+*   On Windows the tool enables ANSI/VT rendering automatically so the QR code displays in cmd.exe; if it still looks garbled, run it from [Windows Terminal](https://aka.ms/terminal).
+*   Once paired, press `Ctrl+C` to exit the tool.
 
 ### 3. Run the Probe
 Start the probe by specifying the target user and parameters.
+
+**Windows (cmd.exe / PowerShell — single line, no `\` line continuations):**
+
+```bat
+probe.exe -db client.db -probe-db probes.db -to 1234567890@s.whatsapp.net -base-msg-id <EXISTING_MESSAGE_ID> -rate 1000 -max-runtime 6h
+```
+
+(In PowerShell, prefix the binary: `.\probe.exe ...`.)
+
+**macOS / Linux:**
 
 ```bash
 ./probe \
@@ -58,6 +101,8 @@ Start the probe by specifying the target user and parameters.
   -max-runtime 6h
 ```
 
+> 💡 If typing the emoji into cmd.exe is awkward (code page issues), simply omit `-emoji` — it defaults to 🙂.
+
 **Flags:**
 *   `-db`: Path to the whatsmeow session database (default: `client.db`).
 *   `-probe-db`: Path to the output database for measurements (default: `probes.db`).
@@ -66,6 +111,17 @@ Start the probe by specifying the target user and parameters.
 *   `-rate`: Interval between probes in milliseconds (default: `3000`).
 *   `-emoji`: The emoji to use for reactions (default: `🙂`).
 *   `-max-runtime`: Duration to run before stopping (e.g., `6h`, `30m`).
+
+### 🩺 Troubleshooting (Windows)
+
+| Error | Cause and fix |
+| --- | --- |
+| `'.' is not recognized as an internal or external command` | Unix syntax (`./pair`, `./path/to/pair`) doesn't work in cmd.exe. Use `pair.exe` (cmd.exe) or `.\pair.exe` (PowerShell) from the folder containing the binary. |
+| `'pair' is not recognized as an internal or external command` | The binary doesn't exist yet (build it first — see step 1) or was built as `go build -o pair ...` without the `.exe` extension: run `go build -o pair.exe ./cmd/pair` or `ren pair pair.exe`. |
+| `'chmod' is not recognized as an internal or external command` | `chmod` only exists on Linux/macOS. Windows doesn't need it — just run the built `.exe` directly. |
+| `cgo: C compiler "gcc" not found in %PATH%` | Install MinGW-w64 (see [Prerequisites](#prerequisites)) and reopen the terminal, or download prebuilt binaries from the [Actions tab](https://github.com/sazindux/WhatsApp-Careless-Whisper/actions/workflows/build-binaries.yml). |
+| QR code shows up as garbage blocks | Make sure you built the latest `pair.exe`, and run it from [Windows Terminal](https://aka.ms/terminal) if the legacy console still garbles it. |
+| `database is locked` / SQLite errors | Don't run `pair.exe` and `probe.exe` on the same `client.db` at the same time — SQLite allows only one writer. |
 
 ### 4. Analyze Data
 The results are stored in `probes.db`. You can inspect the data using any SQLite viewer or query it directly:
